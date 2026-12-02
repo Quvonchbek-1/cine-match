@@ -99,7 +99,9 @@ if DATABASE_URL:
     import dj_database_url
 
     DATABASES = {
-        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=not DEBUG)
+        # Neon bo'sh turganda ulanishlarni yopadi: har so'rovdan oldin ulanish tekshiriladi
+        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=60, conn_health_checks=True,
+                                         ssl_require=not DEBUG)
     }
     # Neon "pooler" (PgBouncer) server-side kursorlarni qo'llamaydi
     if "-pooler" in DATABASE_URL:
