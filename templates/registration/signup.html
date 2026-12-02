@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Ro'yxatdan o'tish | {{ SITE_NAME }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="wrap page auth">
+  <h1>Ro'yxatdan o'tish</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% for field in form %}
+      <label>{{ field.label }}{{ field }}</label>
+      {% for e in field.errors %}<p class="error">{{ e }}</p>{% endfor %}
+    {% endfor %}
+    {% for e in form.non_field_errors %}<p class="error">{{ e }}</p>{% endfor %}
+    <p class="muted small">Parol kamida 8 belgidan iborat bo'lsin va faqat raqamlardan iborat bo'lmasin.</p>
+    <button class="btn wide" type="submit">Ro'yxatdan o'tish</button>
+  </form>
+  <p class="muted">Hisobingiz bormi? <a href="{% url 'login' %}">Kirish</a></p>
+</div>
+{% endblock %}

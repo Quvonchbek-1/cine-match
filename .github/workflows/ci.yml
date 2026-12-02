@@ -1,0 +1,28 @@
+name: Tekshiruv
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci-test-key
+      DEBUG: "False"
+      SECURE_SSL_REDIRECT: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Django tekshiruvi
+        run: python manage.py check
+      - name: Migratsiyalar modelga mosligi
+        run: python manage.py makemigrations --check --dry-run
+      - name: Statik fayllar
+        run: python manage.py collectstatic --no-input
+      - name: Testlar
+        run: python manage.py test -v 2

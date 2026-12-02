@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: cinematch
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: ./build.sh
+    startCommand: gunicorn kinosayt.wsgi:application --workers 2 --timeout 60
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        sync: false   # Neon.tech dan olingan Postgres havolasi
+      - key: TMDB_API_KEY
+        sync: false   # themoviedb.org dan olingan bepul kalit
+      - key: DJANGO_SUPERUSER_USERNAME
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      - key: SITE_URL
+        sync: false   # masalan https://cinematch.onrender.com yoki o'z domeningiz
+      - key: ALLOWED_HOSTS
+        value: localhost
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false   # o'z domeningiz ulanganda: https://kinosayt.uz,https://www.kinosayt.uz

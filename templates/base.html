@@ -1,0 +1,115 @@
+{% load static kino %}<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ SITE_NAME }} — filmlar va seriallar katalogi{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ SITE_NAME }} — filmlar va seriallar haqida hamma narsa: tavsif, treyler, aktyorlar, reyting va tomoshabinlar fikri.{% endblock %}">
+  <link rel="canonical" href="{% block canonical %}{{ CANONICAL_URL }}{% endblock %}">
+  {% block robots %}{% endblock %}
+  <meta property="og:site_name" content="{{ SITE_NAME }}">
+  <meta property="og:locale" content="uz_UZ">
+  <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}{{ SITE_NAME }}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}Filmlar va seriallar katalogi{% endblock %}">
+  <meta property="og:url" content="{{ CANONICAL_URL }}">
+  {% block og_image %}{% endblock %}
+  <meta name="twitter:card" content="summary_large_image">
+  {% if GOOGLE_SITE_VERIFICATION %}<meta name="google-site-verification" content="{{ GOOGLE_SITE_VERIFICATION }}">{% endif %}
+  <meta name="theme-color" content="#0b0b10">
+  <link rel="icon" href="{% static 'img/favicon.png' %}" type="image/png">
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <div class="wrap topbar-in">
+    <a class="logo" href="{% url 'home' %}" aria-label="{{ SITE_NAME }} bosh sahifa">
+      <img src="{% static 'img/popcorn.png' %}" alt="" width="34" height="34">
+      <span><b>CINE</b>MATCH</span>
+    </a>
+
+    <nav class="mainnav" id="mainnav" aria-label="Asosiy menyu">
+      <a href="{% url 'home' %}" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Bosh sahifa</a>
+      <a href="{% url 'movie_list' %}" {% if request.resolver_match.url_name == 'movie_list' %}class="active"{% endif %}>Filmlar</a>
+      <a href="{% url 'series_list' %}" {% if request.resolver_match.url_name == 'series_list' %}class="active"{% endif %}>Seriallar</a>
+      {% if nav_genres %}
+      <div class="dropdown">
+        <button type="button" class="dropdown-btn" aria-expanded="false">Janrlar ▾</button>
+        <div class="dropdown-menu genres-menu">
+          {% for g in nav_genres %}<a href="{% url 'genre_detail' g.slug %}">{{ g.name }}</a>{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </nav>
+
+    <form class="search" action="{% url 'search' %}" method="get" role="search" autocomplete="off">
+      <input type="search" name="q" id="search-input" placeholder="Film, serial yoki aktyor..." value="{{ q|default:'' }}" aria-label="Qidiruv">
+      <button type="submit" aria-label="Qidirish">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/></svg>
+      </button>
+      <div class="suggest" id="suggest" hidden></div>
+    </form>
+
+    <div class="userbox">
+      {% if user.is_authenticated %}
+        <div class="dropdown">
+          <button type="button" class="dropdown-btn avatar" aria-expanded="false" aria-label="Profil menyusi">{{ user.username|first|upper }}</button>
+          <div class="dropdown-menu right">
+            <a href="{% url 'profile' %}">Mening sahifam</a>
+            {% if user.is_staff %}<a href="{% url 'admin:index' %}">Admin panel</a>{% endif %}
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Chiqish</button></form>
+          </div>
+        </div>
+      {% else %}
+        <a class="btn btn-sm" href="{% url 'login' %}?next={{ request.path|urlencode }}">Kirish</a>
+      {% endif %}
+    </div>
+
+    <button class="burger" id="burger" type="button" aria-label="Menyu" aria-controls="mainnav" aria-expanded="false"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+{% if messages %}
+<div class="wrap toasts">
+  {% for m in messages %}<div class="toast toast-{{ m.tags }}">{{ m }}</div>{% endfor %}
+</div>
+{% endif %}
+
+<main>{% block content %}{% endblock %}</main>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <div>
+      <a class="logo" href="{% url 'home' %}"><img src="{% static 'img/popcorn.png' %}" alt="" width="30" height="30"><span><b>CINE</b>MATCH</span></a>
+      <p class="muted">Filmlar va seriallar katalogi: tavsif, treyler, aktyorlar va reytinglar.</p>
+    </div>
+    <div>
+      <h4>Katalog</h4>
+      <a href="{% url 'movie_list' %}">Filmlar</a>
+      <a href="{% url 'series_list' %}">Seriallar</a>
+      <a href="{% url 'movie_list' %}?sort=rating">Eng yaxshilari</a>
+    </div>
+    <div>
+      <h4>Hisob</h4>
+      {% if user.is_authenticated %}<a href="{% url 'profile' %}">Mening sahifam</a>{% else %}<a href="{% url 'login' %}">Kirish</a><a href="{% url 'signup' %}">Ro'yxatdan o'tish</a>{% endif %}
+    </div>
+    <div>
+      <h4>Sayt</h4>
+      <a href="{% url 'about' %}">Biz haqimizda</a>
+    </div>
+  </div>
+  <div class="wrap copy">
+    <p>© {% now "Y" %} {{ SITE_NAME }}. Yaratuvchi: Turayev Quvonchbek.</p>
+    <p class="muted small">Film ma'lumotlari va rasmlari <a href="https://www.themoviedb.org" rel="nofollow noopener" target="_blank">TMDB</a> dan olingan. Bu mahsulot TMDB API'dan foydalanadi, lekin TMDB tomonidan tasdiqlanmagan.</p>
+  </div>
+</footer>
+
+{% site_jsonld %}
+{% block jsonld %}{% endblock %}
+<script>window.SEARCH_API = "{% url 'search_api' %}";</script>
+<script src="{% static 'js/main.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

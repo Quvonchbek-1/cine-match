@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ person.name }} — filmlari | {{ SITE_NAME }}{% endblock %}
+{% block description %}{{ person.name }} ishtirok etgan filmlar va seriallar ro'yxati: {% for m in movies|slice:":5" %}{{ m.title }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% endblock %}
+{% block og_title %}{{ person.name }}{% endblock %}
+{% block og_image %}{% if person.photo_url %}<meta property="og:image" content="{{ person.photo_url }}">{% endif %}{% endblock %}
+
+{% block content %}
+<div class="wrap page">
+  <div class="person-head">
+    {% if person.photo_url %}<img src="{{ person.photo_url }}" alt="{{ person.name }}" width="185" height="278">{% else %}<div class="nophoto big">{{ person.name|first }}</div>{% endif %}
+    <div>
+      <h1>{{ person.name }}</h1>
+      {% if person.department %}<p class="muted">{% if person.department == "Acting" %}Aktyor{% else %}{{ person.department }}{% endif %}</p>{% endif %}
+      <p>{{ movies|length }} ta film va serial</p>
+    </div>
+  </div>
+  <h2>Filmlari</h2>
+  <div class="grid">{% for m in movies %}{% include "_card.html" %}{% empty %}<p class="empty">Filmlar yo'q.</p>{% endfor %}</div>
+</div>
+{% endblock %}

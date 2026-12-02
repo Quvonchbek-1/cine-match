@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{% if q %}«{{ q }}» bo'yicha qidiruv{% else %}Qidiruv{% endif %} | {{ SITE_NAME }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
+
+{% block content %}
+<div class="wrap page">
+  <h1>{% if q %}«{{ q }}» bo'yicha natijalar{% else %}Qidiruv{% endif %}</h1>
+  <form class="search-big" action="{% url 'search' %}" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="Film, serial yoki aktyor nomi" autofocus>
+    <button class="btn" type="submit">Qidirish</button>
+  </form>
+  {% if page %}
+    {% if page.object_list %}
+      <p class="muted">{{ page.paginator.count }} ta natija</p>
+      <div class="grid">{% for m in page.object_list %}{% include "_card.html" %}{% endfor %}</div>
+      {% include "_pagination.html" %}
+    {% else %}
+      <p class="empty">Hech narsa topilmadi. Boshqa nom bilan qidirib ko'ring (masalan, asl inglizcha nomi bilan).</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

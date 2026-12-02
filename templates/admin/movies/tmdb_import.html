@@ -1,0 +1,68 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .tmdb-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 18px}
+  .tmdb-bar input[type=text]{min-width:280px;padding:6px 8px}
+  .tmdb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+  .tmdb-card{border:1px solid var(--hairline-color);border-radius:8px;padding:8px;position:relative;background:var(--body-bg)}
+  .tmdb-card img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#222}
+  .tmdb-card .t{font-weight:600;margin:6px 0 2px;line-height:1.25}
+  .tmdb-card .m{color:var(--body-quiet-color);font-size:12px}
+  .tmdb-card label{display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer}
+  .tmdb-card.exists{opacity:.65}
+  .badge{position:absolute;top:12px;left:12px;background:#0a7d32;color:#fff;font-size:11px;padding:2px 6px;border-radius:4px}
+  .tmdb-actions{position:sticky;bottom:0;background:var(--body-bg);padding:12px 0;border-top:1px solid var(--hairline-color);margin-top:16px;display:flex;gap:10px;align-items:center}
+</style>
+{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Bosh sahifa</a> › <a href="{% url 'admin:movies_movie_changelist' %}">Filmlar</a> › TMDBdan qo'shish</div>
+{% endblock %}
+{% block content %}
+<h1>TMDBdan film / serial qo'shish</h1>
+<p>Qidiring yoki ro'yxatdan tanlang, belgilang va "Qo'shish" tugmasini bosing. Tavsif, poster, treyler, janr va aktyorlar avtomatik olinadi.</p>
+
+<form method="get" class="tmdb-bar">
+  <select name="kind">
+    <option value="movie" {% if kind == "movie" %}selected{% endif %}>Film</option>
+    <option value="tv" {% if kind == "tv" %}selected{% endif %}>Serial</option>
+  </select>
+  <input type="text" name="q" value="{{ query }}" placeholder="Nomi bo'yicha qidirish (masalan: Avatar)">
+  <input type="submit" value="Qidirish">
+  {% if not query %}
+    {% for key, label in categories %}
+      <a class="button" href="?kind={{ kind }}&category={{ key }}" {% if category == key %}style="background:#dc041c;color:#fff"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  {% endif %}
+</form>
+
+{% if error %}<ul class="messagelist"><li class="error">{{ error }}</li></ul>{% endif %}
+
+{% if results %}
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="tmdb-grid">
+    {% for r in results %}
+      <div class="tmdb-card {% if r.exists %}exists{% endif %}">
+        {% if r.exists %}<span class="badge">Bazada bor</span>{% endif %}
+        {% if r.poster %}<img src="{{ r.poster }}" alt="{{ r.title }}" loading="lazy">{% else %}<img alt="">{% endif %}
+        <div class="t">{{ r.title }}</div>
+        <div class="m">{{ r.year|default:"—" }} · ★ {{ r.rating|floatformat:1 }}</div>
+        <label><input type="checkbox" name="tmdb_id" value="{{ r.tmdb_id }}"> {% if r.exists %}Yangilash{% else %}Qo'shish{% endif %}</label>
+      </div>
+    {% endfor %}
+  </div>
+  <div class="tmdb-actions">
+    <input type="submit" class="default" value="Belgilanganlarni qo'shish">
+    <label><input type="checkbox" onclick="document.querySelectorAll('input[name=tmdb_id]').forEach(c=>c.checked=this.checked)"> Hammasini belgilash</label>
+    <span style="margin-left:auto">
+      {% if page > 1 %}<a class="button" href="?kind={{ kind }}&q={{ query|urlencode }}&category={{ category }}&page={{ page|add:'-1' }}">← Oldingi</a>{% endif %}
+      <a class="button" href="?kind={{ kind }}&q={{ query|urlencode }}&category={{ category }}&page={{ page|add:'1' }}">Keyingi →</a>
+    </span>
+  </div>
+</form>
+{% elif not error %}
+<p>Natija topilmadi.</p>
+{% endif %}
+{% endblock %}

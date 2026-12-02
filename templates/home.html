@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block og_title %}{{ SITE_NAME }} — filmlar va seriallar{% endblock %}
+{% block og_image %}{% if featured %}<meta property="og:image" content="{{ featured.0.backdrop_url }}">{% endif %}{% endblock %}
+
+{% block content %}
+{% if featured %}
+<section class="hero" id="hero" aria-label="Tavsiya etilgan filmlar">
+  {% for m in featured %}
+  <article class="slide{% if forloop.first %} active{% endif %}" style="--img:url('{{ m.backdrop_url }}')">
+    <div class="wrap slide-in">
+      <h2 class="slide-title">{{ m.title }}</h2>
+      <div class="meta">
+        {% if m.rating %}<span class="star">★ {{ m.rating }}</span>{% endif %}
+        {% if m.year %}<span>{{ m.year }}</span>{% endif %}
+        {% if m.runtime %}<span>{{ m.runtime_display }}</span>{% endif %}
+        {% if m.age_rating %}<span class="age">{{ m.age_rating }}</span>{% endif %}
+      </div>
+      <p class="slide-text">{{ m.overview|truncatewords:40 }}</p>
+      <div class="actions">
+        <a class="btn" href="{{ m.get_absolute_url }}">Batafsil</a>
+        {% if m.trailer_key %}<a class="btn btn-ghost" href="{{ m.get_absolute_url }}#treyler">▶ Treyler</a>{% endif %}
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+  {% if featured|length > 1 %}
+  <div class="dots">{% for m in featured %}<button type="button" aria-label="{{ forloop.counter }}-slayd" {% if forloop.first %}class="active"{% endif %}></button>{% endfor %}</div>
+  {% endif %}
+</section>
+{% else %}
+<section class="hero hero-empty">
+  <div class="wrap slide-in">
+    <h1 class="slide-title">Sizning kinoyingiz, sizning uslubingizda</h1>
+    <p class="slide-text">Hozircha filmlar qo'shilmagan. Admin paneldagi "TMDBdan qo'shish" bo'limi orqali filmlar qo'shing.</p>
+    {% if user.is_staff %}<a class="btn" href="{% url 'admin:movies_movie_tmdb_import' %}">Film qo'shish</a>{% endif %}
+  </div>
+</section>
+{% endif %}
+
+<h1 class="sr-only">{{ SITE_NAME }} — filmlar va seriallar katalogi</h1>
+
+<div class="wrap">
+  {% for title, link, movies in rows %}
+  <section class="row-block">
+    <div class="row-head">
+      <h2>{{ title }}</h2>
+      <a href="{{ link }}" class="more">Hammasi →</a>
+    </div>
+    <div class="scroller">
+      <button class="scroll-btn prev" type="button" aria-label="Orqaga">‹</button>
+      <div class="track">
+        {% for m in movies %}{% include "_card.html" %}{% endfor %}
+      </div>
+      <button class="scroll-btn next" type="button" aria-label="Oldinga">›</button>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

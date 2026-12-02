@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load kino %}
+{% block title %}{{ heading }}{% if page.number > 1 %} — {{ page.number }}-sahifa{% endif %} | {{ SITE_NAME }}{% endblock %}
+{% block description %}{{ heading }}: tavsif, treyler, aktyorlar va reytinglar. {{ SITE_NAME }} katalogida {{ page.paginator.count }} ta nom.{% endblock %}
+{% block canonical %}{{ CANONICAL_URL }}{% if page.number > 1 %}?page={{ page.number }}{% endif %}{% endblock %}
+{% block robots %}{% if request.GET.sort or request.GET.yil or request.GET.janr %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block og_title %}{{ heading }} — {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="wrap page">
+  <h1>{{ heading }} <span class="muted small">{{ page.paginator.count }} ta</span></h1>
+
+  <form class="filters" method="get">
+    {% if not genre %}
+    <select name="janr" onchange="this.form.submit()" aria-label="Janr">
+      <option value="">Barcha janrlar</option>
+      {% for g in all_genres %}<option value="{{ g.slug }}" {% if g.slug == selected_genre %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select name="yil" onchange="this.form.submit()" aria-label="Yil">
+      <option value="">Barcha yillar</option>
+      {% for val, label in years %}<option value="{{ val }}" {% if val == year %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="sort" onchange="this.form.submit()" aria-label="Saralash">
+      {% for key, label in sorts %}<option value="{{ key }}" {% if key == sort %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn btn-sm" type="submit">Ko'rsatish</button></noscript>
+  </form>
+
+  {% if page.object_list %}
+  <div class="grid">
+    {% for m in page.object_list %}{% include "_card.html" %}{% endfor %}
+  </div>
+  {% include "_pagination.html" %}
+  {% else %}
+  <p class="empty">Bu filtr bo'yicha hech narsa topilmadi.</p>
+  {% endif %}
+</div>
+{% endblock %}

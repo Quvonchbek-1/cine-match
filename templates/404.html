@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Sahifa topilmadi | {{ SITE_NAME }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="wrap page narrow center">
+  <h1 class="big404">404</h1>
+  <p>Bunday sahifa topilmadi. Balki film o'chirilgan yoki havola noto'g'ri.</p>
+  <form class="search-big" action="{% url 'search' %}" method="get">
+    <input type="search" name="q" placeholder="Film nomini qidiring">
+    <button class="btn" type="submit">Qidirish</button>
+  </form>
+  <p><a class="btn btn-ghost" href="{% url 'home' %}">Bosh sahifaga</a></p>
+</div>
+{% endblock %}

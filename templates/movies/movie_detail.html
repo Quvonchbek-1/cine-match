@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% load kino %}
+{% block title %}{{ movie.title }}{% if movie.year %} ({{ movie.year }}){% endif %} — {% if movie.kind == "tv" %}serial{% else %}film{% endif %} haqida | {{ SITE_NAME }}{% endblock %}
+{% block description %}{% if movie.overview %}{{ movie.overview|truncatechars:155 }}{% else %}{{ movie.title }} {{ movie.year|default:"" }} — tavsif, treyler, aktyorlar va reyting.{% endif %}{% endblock %}
+{% block robots %}{% if not movie.is_published %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
+{% block og_type %}video.movie{% endblock %}
+{% block og_title %}{{ movie.title }}{% if movie.year %} ({{ movie.year }}){% endif %}{% endblock %}
+{% block og_description %}{{ movie.overview|truncatechars:200 }}{% endblock %}
+{% block og_image %}{% if movie.backdrop_url %}<meta property="og:image" content="{{ movie.backdrop_url }}">{% elif movie.poster_url %}<meta property="og:image" content="{{ movie.poster_url }}">{% endif %}{% endblock %}
+{% block jsonld %}{% movie_jsonld movie credits user_rating reviews|length %}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Bosh sahifa","item":"{{ SITE_BASE }}/"},{"@type":"ListItem","position":2,"name":"{% if movie.kind == 'tv' %}Seriallar{% else %}Filmlar{% endif %}","item":"{{ SITE_BASE }}{% if movie.kind == 'tv' %}{% url 'series_list' %}{% else %}{% url 'movie_list' %}{% endif %}"},{"@type":"ListItem","position":3,"name":"{{ movie.title|escapejs }}"}]}</script>
+{% endblock %}
+
+{% block content %}
+<section class="detail-hero" style="--img:url('{{ movie.backdrop_url|default:movie.poster_url }}')">
+  <div class="wrap detail-grid">
+    <div class="detail-poster">
+      {% if movie.poster_url %}<img src="{{ movie.poster_url }}" alt="{{ movie.title }} posteri" width="342" height="513">{% else %}<div class="noposter big">{{ movie.title|first }}</div>{% endif %}
+    </div>
+    <div class="detail-info">
+      <nav class="crumbs" aria-label="Yo'l"><a href="{% url 'home' %}">Bosh sahifa</a> / {% if movie.kind == "tv" %}<a href="{% url 'series_list' %}">Seriallar</a>{% else %}<a href="{% url 'movie_list' %}">Filmlar</a>{% endif %}</nav>
+      <h1>{{ movie.title }}{% if movie.year %} <span class="muted">({{ movie.year }})</span>{% endif %}</h1>
+      {% if movie.original_title and movie.original_title != movie.title %}<p class="orig">{{ movie.original_title }}</p>{% endif %}
+      {% if movie.tagline %}<p class="tagline">«{{ movie.tagline }}»</p>{% endif %}
+
+      <div class="scores">
+        {% if movie.rating %}<div class="score {{ movie.rating|rating_class }}"><b>{{ movie.rating }}</b><span>TMDB · {{ movie.vote_count }} ovoz</span></div>{% endif %}
+        {% if user_rating %}<div class="score {{ user_rating|rating_class }}"><b>{{ user_rating|floatformat:1 }}</b><span>Tomoshabinlar · {{ reviews|length }}</span></div>{% endif %}
+      </div>
+
+      <dl class="facts">
+        {% if movie.year %}<dt>Yil</dt><dd><a href="{% url 'movie_list' %}?yil={{ movie.year }}">{{ movie.year }}</a></dd>{% endif %}
+        {% if movie.countries %}<dt>Davlat</dt><dd>{{ movie.countries }}</dd>{% endif %}
+        {% if movie.genres.all %}<dt>Janr</dt><dd>{% for g in movie.genres.all %}<a class="chip" href="{{ g.get_absolute_url }}">{{ g.name }}</a>{% endfor %}</dd>{% endif %}
+        {% if movie.runtime %}<dt>{% if movie.kind == "tv" %}Qism davomiyligi{% else %}Davomiyligi{% endif %}</dt><dd>{{ movie.runtime_display }}</dd>{% endif %}
+        {% if movie.age_rating %}<dt>Yosh</dt><dd><span class="age">{{ movie.age_rating }}</span></dd>{% endif %}
+        {% if movie.release_date %}<dt>Premyera</dt><dd>{{ movie.release_date|date:"d.m.Y" }}</dd>{% endif %}
+      </dl>
+
+      <div class="actions">
+        {% if movie.video_embed %}<a class="btn" href="#tomosha">▶ Tomosha qilish</a>{% endif %}
+        {% if movie.trailer_key %}<a class="btn {% if movie.video_embed %}btn-ghost{% endif %}" href="#treyler">▶ Treyler</a>{% endif %}
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'favorite_toggle' movie.slug %}" class="fav-form">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button type="submit" class="btn btn-ghost fav{% if is_favorite %} on{% endif %}" aria-pressed="{{ is_favorite|yesno:'true,false' }}">
+              <span class="heart">♥</span> <span class="fav-label">{% if is_favorite %}Sevimlilarda{% else %}Sevimlilarga{% endif %}</span>
+            </button>
+          </form>
+        {% else %}
+          <a class="btn btn-ghost" href="{% url 'login' %}?next={{ request.path|urlencode }}">♥ Sevimlilarga</a>
+        {% endif %}
+        {% if user.is_staff %}<a class="btn btn-ghost" href="{% url 'admin:movies_movie_change' movie.pk %}">✎ Tahrirlash</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap detail-body">
+  <section class="block">
+    <h2>{% if movie.kind == "tv" %}Serial{% else %}Film{% endif %} haqida</h2>
+    {% if movie.overview %}<p class="overview">{{ movie.overview|linebreaksbr }}</p>{% else %}<p class="muted">Tavsif hali qo'shilmagan.</p>{% endif %}
+  </section>
+
+  {% with v=movie.video_embed %}
+  {% if v %}
+  <section class="block" id="tomosha">
+    <h2>Tomosha qilish</h2>
+    <div class="player">
+      {% if v.0 == "file" %}
+        <video controls preload="metadata" {% if movie.backdrop_url %}poster="{{ movie.backdrop_url }}"{% endif %}><source src="{{ v.1 }}"></video>
+      {% else %}
+        <iframe src="{{ v.1 }}" title="{{ movie.title }}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+  {% endwith %}
+
+  {% if movie.trailer_key %}
+  <section class="block" id="treyler">
+    <h2>Treyler</h2>
+    <div class="player lite-yt" data-src="{{ movie.trailer_embed_url }}?autoplay=1&rel=0" style="--thumb:url('https://i.ytimg.com/vi/{{ movie.trailer_key }}/hqdefault.jpg')">
+      <button type="button" class="play" aria-label="{{ movie.title }} treylerini ko'rish">▶</button>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if movie.watch_links.all %}
+  <section class="block">
+    <h2>Qayerda ko'rish mumkin</h2>
+    <div class="watch-links">
+      {% for w in movie.watch_links.all %}
+        <a class="watch" href="{{ w.url }}" target="_blank" rel="noopener nofollow">{{ w.platform }}{% if w.is_free %} <span class="free">bepul</span>{% endif %} ↗</a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if credits %}
+  <section class="block">
+    <h2>Rollarda</h2>
+    <div class="scroller">
+      <button class="scroll-btn prev" type="button" aria-label="Orqaga">‹</button>
+      <div class="track cast">
+        {% for c in credits %}
+        <a class="person" href="{{ c.person.get_absolute_url }}">
+          {% if c.person.photo_url %}<img src="{{ c.person.photo_url }}" alt="{{ c.person.name }}" loading="lazy" width="185" height="278">{% else %}<div class="nophoto">{{ c.person.name|first }}</div>{% endif %}
+          <b>{{ c.person.name }}</b>
+          {% if c.character %}<span>{{ c.character }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      <button class="scroll-btn next" type="button" aria-label="Oldinga">›</button>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="block" id="izohlar">
+    <h2>Tomoshabinlar fikri {% if reviews %}<span class="muted">({{ reviews|length }})</span>{% endif %}</h2>
+    {% if user.is_authenticated %}
+      <form method="post" action="{% url 'review_submit' movie.slug %}" class="review-form">
+        {% csrf_token %}
+        <div class="rate-row">
+          <label for="{{ review_form.rating.id_for_label }}">{{ review_form.rating.label }}:</label>
+          {{ review_form.rating }}
+          <span class="muted">/ 10</span>
+        </div>
+        {{ review_form.text }}
+        <button class="btn" type="submit">{% if user_review %}Fikrni yangilash{% else %}Fikr qoldirish{% endif %}</button>
+      </form>
+    {% else %}
+      <p class="muted"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Kiring</a> yoki <a href="{% url 'signup' %}">ro'yxatdan o'ting</a> — baho va fikr qoldirish uchun.</p>
+    {% endif %}
+
+    <div class="reviews">
+      {% for r in reviews %}
+      <article class="review">
+        <header><b>{{ r.user.username }}</b> <span class="score-sm {{ r.rating|rating_class }}">{{ r.rating }}/10</span> <time class="muted" datetime="{{ r.created_at|date:'c' }}">{{ r.created_at|date:"d.m.Y" }}</time></header>
+        {% if r.text %}<p>{{ r.text|linebreaksbr }}</p>{% endif %}
+      </article>
+      {% empty %}
+      <p class="muted">Hali fikr yo'q. Birinchi bo'ling!</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if similar %}
+  <section class="block">
+    <h2>O'xshash filmlar</h2>
+    <div class="scroller">
+      <button class="scroll-btn prev" type="button" aria-label="Orqaga">‹</button>
+      <div class="track">{% for m in similar %}{% include "_card.html" %}{% endfor %}</div>
+      <button class="scroll-btn next" type="button" aria-label="Oldinga">›</button>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
