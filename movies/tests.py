@@ -96,7 +96,17 @@ class SiteTests(TestCase):
         with self.settings(TMDB_API_KEY=""):
             call_command("add_free_films", stdout=mock.MagicMock(), stderr=mock.MagicMock())
         self.assertEqual(Movie.objects.exclude(video_url="").count(), len(FREE_FILMS))
-        call_command("add_free_films", stdout=mock.MagicMock(), stderr=mock.MagicMock()) if False else None
+        # qayta ishga tushirish dublikat yaratmaydi
+        call_command("add_free_films", stdout=mock.MagicMock(), stderr=mock.MagicMock())
+        self.assertEqual(Movie.objects.exclude(video_url="").count(), len(FREE_FILMS))
+
+    def test_free_film_match_requires_title_and_year(self):
+        from .management.commands import add_free_films as cmd
+        fake = {"results": [{"id": 1, "title": "Террор", "original_title": "Sprite Fright", "release_date": "2024-01-01"},
+                            {"id": 2, "title": "Sprite Fright", "original_title": "Sprite Fright", "release_date": "2021-10-29"}]}
+        with mock.patch.object(tmdb, "_request", return_value=fake):
+            self.assertEqual(cmd.find_tmdb_id("Sprite Fright", 2021), 2)
+            self.assertIsNone(cmd.find_tmdb_id("Charge", 2022))
 
     def test_search_api(self):
         data = self.client.get(reverse("search_api") + "?q=worth").json()

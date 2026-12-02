@@ -41,19 +41,38 @@ FREE_FILMS = [
 ]
 
 
+def _norm(text):
+    return "".join(ch for ch in (text or "").lower() if ch.isalnum())
+
+
 def find_tmdb_id(title, year):
-    data = tmdb._request("/search/movie", query=title, year=year, include_adult="false", language="en-US")
-    results = data.get("results", [])
-    for r in results:
-        if (r.get("release_date") or "")[:4] == str(year):
+    """Faqat nomi va yili (±1) mos kelgan natijani qaytaradi, aks holda None."""
+    data = tmdb._request("/search/movie", query=title, include_adult="false", language="en-US")
+    want = _norm(title)
+    for r in data.get("results", []):
+        names = {_norm(r.get("title")), _norm(r.get("original_title"))}
+        ryear = (r.get("release_date") or "")[:4]
+        if want in names and ryear.isdigit() and abs(int(ryear) - year) <= 1:
             return r["id"]
-    return results[0]["id"] if results else None
+    return None
+
+
+def _youtube_images(url):
+    from movies.models import extract_youtube_id
+
+    vid = extract_youtube_id(url)
+    if not vid:
+        return "", ""
+    return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg", f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg"
 
 
 class Command(BaseCommand):
     help = "Qonuniy bepul to'liq filmlarni (Blender ochiq filmlari, Public Domain klassikalar) qo'shadi"
 
     def handle(self, *args, **opts):
+        # Avvalgi (ehtimol noto'g'ri topilgan) bog'lanishlarni tozalab, qaytadan biriktiramiz
+        urls = [f[2] for f in FREE_FILMS]
+        Movie.objects.filter(video_url__in=urls).update(video_url="", video_license="")
         done = 0
         for title, year, url, license_text in FREE_FILMS:
             movie = None
@@ -65,7 +84,11 @@ class Command(BaseCommand):
                 except tmdb.TMDBError as exc:
                     self.stderr.write(f"  ! TMDB {title}: {exc}")
             if movie is None:
+                self.stdout.write(f"  · {title}: TMDBda aniq topilmadi, qo'lda yaratiladi")
                 movie = Movie.objects.filter(title=title, year=year).first() or Movie(title=title, year=year)
+                poster, backdrop = _youtube_images(url)
+                movie.poster_url = movie.poster_url or poster
+                movie.backdrop_url = movie.backdrop_url or backdrop
             movie.video_url = url
             movie.video_license = license_text
             movie.is_published = True
