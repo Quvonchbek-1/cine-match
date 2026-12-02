@@ -146,9 +146,20 @@ LOGOUT_REDIRECT_URL = "home"
 
 # TMDB (https://www.themoviedb.org) — bepul API kalit yoki "API Read Access Token"
 # Nusxalashda tushib qolgan probel/yangi qatorlar va "Bearer " so'zi olib tashlanadi
-TMDB_API_KEY = "".join(os.environ.get("TMDB_API_KEY", "").split())
-if TMDB_API_KEY.lower().startswith("bearer"):
-    TMDB_API_KEY = TMDB_API_KEY[6:]
+def _clean_tmdb_key(raw):
+    import re
+
+    compact = "".join((raw or "").split())
+    token = re.search(r"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+", compact)  # Read Access Token
+    if token:
+        return token.group(0)
+    key = re.search(r"(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])", compact)  # qisqa API Key
+    if key:
+        return key.group(0)
+    return compact[6:] if compact.lower().startswith("bearer") else compact
+
+
+TMDB_API_KEY = _clean_tmdb_key(os.environ.get("TMDB_API_KEY", ""))
 # Tavsiflar shu tillar ketma-ketligida qidiriladi: avval o'zbekcha, bo'lmasa ruscha, keyin inglizcha
 TMDB_LANGUAGES = env_list("TMDB_LANGUAGES", "uz-UZ,ru-RU,en-US")
 

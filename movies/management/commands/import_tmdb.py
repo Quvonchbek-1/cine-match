@@ -69,7 +69,13 @@ class Command(BaseCommand):
             todo = ordered
         self.stdout.write(f"Topildi: {len(ordered)} ta, import qilinadi: {len(todo)} ta")
         if not ordered and self.listing_errors:
-            raise CommandError("TMDB ro'yxatlarini olib bo'lmadi — TMDB_API_KEY ni tekshiring.")
+            from django.conf import settings
+            key = settings.TMDB_API_KEY
+            kind_of_key = "Read Access Token" if key.startswith("eyJ") else "API Key" if len(key) == 32 else "noma'lum format"
+            raise CommandError(
+                f"TMDB ro'yxatlarini olib bo'lmadi — TMDB_API_KEY ni tekshiring "
+                f"(kalit turi: {kind_of_key}, uzunligi: {len(key)} belgi)."
+            )
 
         done = failed = 0
         with ThreadPoolExecutor(max_workers=max(1, opts["workers"])) as pool:

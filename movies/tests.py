@@ -162,9 +162,15 @@ class TMDBImportTests(TestCase):
         import os
 
         from kinosayt import settings as s
-        with mock.patch.dict(os.environ, {"TMDB_API_KEY": " Bearer eyJabc\n def \n", "DATABASE_URL": ""}):
-            importlib.reload(s)
-            self.assertEqual(s.TMDB_API_KEY, "eyJabcdef")
+        cases = {
+            " Bearer eyJhbG.ciOi\n JIUz.I1 \n": "eyJhbG.ciOiJIUz.I1",
+            "API Read Access Token eyJa.b.c": "eyJa.b.c",
+            "API Key 0123456789abcdef0123456789abcdef ": "0123456789abcdef0123456789abcdef",
+        }
+        for raw, expected in cases.items():
+            with mock.patch.dict(os.environ, {"TMDB_API_KEY": raw, "DATABASE_URL": ""}):
+                importlib.reload(s)
+                self.assertEqual(s.TMDB_API_KEY, expected)
         importlib.reload(s)
 
     def test_import_command(self):
