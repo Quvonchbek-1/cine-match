@@ -57,6 +57,7 @@ class SiteTests(TestCase):
         r = self.client.get(self.movie.get_absolute_url())
         self.assertContains(r, "application/ld+json")
         self.assertContains(r, "youtube-nocookie.com/embed/5PSNL1qE6VY")
+        self.assertEqual(r["Referrer-Policy"], "strict-origin-when-cross-origin")
         self.client.get(self.movie.get_absolute_url())
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.views, 1)

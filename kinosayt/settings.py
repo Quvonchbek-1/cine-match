@@ -140,6 +140,10 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# YouTube pleyeri (embed) sahifa manzilini (Referer) talab qiladi, aks holda "Xato 153" chiqadi.
+# Django standarti "same-origin" boshqa saytlarga Referer yubormaydi.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"

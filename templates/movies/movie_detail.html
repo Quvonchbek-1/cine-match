@@ -71,7 +71,7 @@
       {% if v.0 == "file" %}
         <video controls preload="metadata" {% if movie.backdrop_url %}poster="{{ movie.backdrop_url }}"{% endif %}><source src="{{ v.1 }}"></video>
       {% else %}
-        <iframe src="{{ v.1 }}" title="{{ movie.title }}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
+        <iframe src="{{ v.1 }}" title="{{ movie.title }}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       {% endif %}
     </div>
   </section>

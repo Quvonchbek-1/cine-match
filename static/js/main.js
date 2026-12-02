@@ -66,6 +66,7 @@
       f.title = "Treyler";
       f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
       f.allowFullscreen = true;
+      f.referrerPolicy = "strict-origin-when-cross-origin";
       box.innerHTML = "";
       box.appendChild(f);
     }, { once: true });
