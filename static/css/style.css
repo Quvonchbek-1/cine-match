@@ -161,6 +161,8 @@ h2 { font-size: clamp(19px, 2vw, 24px); }
 .noposter, .nophoto { display: grid; place-items: center; width: 100%; height: 100%; font-size: 48px; font-weight: 800; color: #444; background: var(--bg-3); aspect-ratio: 2/3; }
 .noposter.big { border-radius: var(--radius); }
 .badge { position: absolute; top: 8px; left: 8px; font-weight: 700; font-size: 13px; padding: 2px 8px; border-radius: 6px; color: #fff; }
+.badge-kind.full { background: var(--accent); font-weight: 700; }
+.license { margin-top: 10px; }
 .badge-kind { position: absolute; top: 8px; right: 8px; font-size: 11px; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.7); }
 .r-high { background: var(--green); }
 .r-mid { background: #6b6b7b; }

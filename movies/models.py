@@ -129,6 +129,11 @@ class Movie(models.Model):
                   "(YouTube, Vimeo yoki .mp4 havola).",
     )
 
+    video_license = models.CharField(
+        "Video litsenziyasi", max_length=200, blank=True,
+        help_text="Masalan: Jamoat mulki (Public Domain) yoki CC BY — Blender Foundation",
+    )
+
     genres = models.ManyToManyField(Genre, related_name="movies", blank=True, verbose_name="Janrlar")
     cast = models.ManyToManyField(Person, through="Credit", related_name="movies", blank=True)
 
@@ -195,6 +200,9 @@ class Movie(models.Model):
         if yt:
             return ("iframe", f"https://www.youtube-nocookie.com/embed/{yt}")
         parsed = urlparse(url)
+        if parsed.netloc.endswith("archive.org") and parsed.path.startswith(("/details/", "/embed/")):
+            ident = parsed.path.split("/")[2]
+            return ("iframe", f"https://archive.org/embed/{ident}")
         if "vimeo.com" in parsed.netloc:
             vid = parsed.path.strip("/").split("/")[-1]
             return ("iframe", f"https://player.vimeo.com/video/{vid}")

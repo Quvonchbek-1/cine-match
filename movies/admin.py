@@ -22,7 +22,7 @@ class CreditInline(admin.TabularInline):
 @admin.register(Movie)
 class MovieAdmin(admin.ModelAdmin):
     change_list_template = "admin/movies/movie/change_list.html"
-    list_display = ["thumb", "title", "year", "kind", "rating", "views", "is_published", "is_featured"]
+    list_display = ["thumb", "title", "year", "kind", "rating", "views", "full_video", "is_published", "is_featured"]
     list_display_links = ["thumb", "title"]
     list_editable = ["is_published", "is_featured"]
     list_filter = ["kind", "is_published", "is_featured", "original_language", "genres", "year"]
@@ -36,7 +36,7 @@ class MovieAdmin(admin.ModelAdmin):
         ("Asosiy", {"fields": ["preview", "kind", "title", "original_title", "slug", "tagline", "overview", "genres"]}),
         ("Ma'lumotlar", {"fields": ["release_date", "year", "runtime", "countries", "origin_country", "original_language", "age_rating", "rating", "vote_count"]}),
         ("Rasmlar", {"fields": ["poster_url", "backdrop_url"]}),
-        ("Video", {"fields": ["trailer_key", "video_url"],
+        ("Video", {"fields": ["trailer_key", "video_url", "video_license"],
                    "description": "Treyler YouTube'dan ko'rsatiladi. 'Video havolasi'ga faqat huquqingiz bor filmni qo'ying."}),
         ("Holat", {"fields": ["is_published", "is_featured", "views", "tmdb_id", "imdb_id", "created_at", "updated_at"]}),
     ]
@@ -46,6 +46,10 @@ class MovieAdmin(admin.ModelAdmin):
         if obj.poster_url:
             return format_html('<img src="{}" style="height:60px;border-radius:4px">', obj.poster_url)
         return "—"
+
+    @admin.display(description="To'liq video", boolean=True)
+    def full_video(self, obj):
+        return bool(obj.video_url)
 
     @admin.display(description="Ko'rinishi")
     def preview(self, obj):

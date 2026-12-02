@@ -2,7 +2,7 @@
   <div class="poster">
     {% if m.poster_url %}<img src="{{ m.poster_url }}" alt="{{ m.title }} posteri" loading="lazy" width="342" height="513">{% else %}<div class="noposter">{{ m.title|first }}</div>{% endif %}
     {% if m.rating %}<span class="badge {{ m.rating|rating_class }}">{{ m.rating }}</span>{% endif %}
-    {% if m.kind == "tv" %}<span class="badge-kind">Serial</span>{% endif %}
+    {% if m.video_url %}<span class="badge-kind full">▶ To'liq</span>{% elif m.kind == "tv" %}<span class="badge-kind">Serial</span>{% endif %}
   </div>
   <div class="card-t">{{ m.title }}</div>
   <div class="card-m">{{ m.year|default:"" }}{% if m.age_rating %} · {{ m.age_rating }}{% endif %}</div>

@@ -1,0 +1,27 @@
+name: Bepul to'liq filmlar
+
+# Blender ochiq filmlari va Public Domain klassikalarni qo'shadi (bir necha soniya ishlaydi)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["movies/management/commands/add_free_films.py"]
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      SECRET_KEY: free-films-job
+      DEBUG: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py migrate --no-input
+      - run: python manage.py add_free_films

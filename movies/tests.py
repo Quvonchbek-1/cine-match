@@ -76,6 +76,28 @@ class SiteTests(TestCase):
         self.assertNotContains(r, "Avatar")
         self.assertContains(self.client.get(reverse("home")), "O&#x27;zbek kinolari")
 
+    def test_free_films_section(self):
+        free = Movie.objects.create(title="Nosferatu", release_date=date(1922, 3, 4),
+                                    video_url="https://archive.org/details/Nosferatu_DVD_quality",
+                                    video_license="Jamoat mulki (Public Domain) — Internet Archive")
+        self.assertEqual(free.video_embed, ("iframe", "https://archive.org/embed/Nosferatu_DVD_quality"))
+        r = self.client.get(reverse("free_list"))
+        self.assertContains(r, "Nosferatu")
+        self.assertNotContains(r, "Avatar")
+        r = self.client.get(free.get_absolute_url())
+        self.assertContains(r, "archive.org/embed/Nosferatu_DVD_quality")
+        self.assertContains(r, "Public Domain")
+        self.assertContains(self.client.get(reverse("home")), "To&#x27;liq tomosha qilish mumkin")
+
+    def test_add_free_films_without_tmdb(self):
+        from django.core.management import call_command
+
+        from .management.commands.add_free_films import FREE_FILMS
+        with self.settings(TMDB_API_KEY=""):
+            call_command("add_free_films", stdout=mock.MagicMock(), stderr=mock.MagicMock())
+        self.assertEqual(Movie.objects.exclude(video_url="").count(), len(FREE_FILMS))
+        call_command("add_free_films", stdout=mock.MagicMock(), stderr=mock.MagicMock()) if False else None
+
     def test_search_api(self):
         data = self.client.get(reverse("search_api") + "?q=worth").json()
         self.assertEqual(data["results"][0]["title"], "Avatar")

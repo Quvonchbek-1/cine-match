@@ -39,7 +39,7 @@
       </dl>
 
       <div class="actions">
-        {% if movie.video_embed %}<a class="btn" href="#tomosha">▶ Tomosha qilish</a>{% endif %}
+        {% if movie.video_embed %}<a class="btn" href="#tomosha">▶ To'liq tomosha qilish</a>{% endif %}
         {% if movie.trailer_key %}<a class="btn {% if movie.video_embed %}btn-ghost{% endif %}" href="#treyler">▶ Treyler</a>{% endif %}
         {% if user.is_authenticated %}
           <form method="post" action="{% url 'favorite_toggle' movie.slug %}" class="fav-form">{% csrf_token %}
@@ -71,9 +71,10 @@
       {% if v.0 == "file" %}
         <video controls preload="metadata" {% if movie.backdrop_url %}poster="{{ movie.backdrop_url }}"{% endif %}><source src="{{ v.1 }}"></video>
       {% else %}
-        <iframe src="{{ v.1 }}" title="{{ movie.title }}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <iframe src="{{ v.1 }}" title="{{ movie.title }}" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       {% endif %}
     </div>
+    {% if movie.video_license %}<p class="muted small license">Litsenziya: {{ movie.video_license }}. Bu filmni erkin ko'rsatish mumkin.</p>{% endif %}
   </section>
   {% endif %}
   {% endwith %}

@@ -45,7 +45,7 @@ class StaticSitemap(Sitemap):
     protocol = PROTOCOL
 
     def items(self):
-        return ["home", "movie_list", "series_list", "uzbek_list", "about"]
+        return ["home", "movie_list", "series_list", "uzbek_list", "free_list", "about"]
 
     def location(self, item):
         return reverse(item)
