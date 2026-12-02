@@ -1,0 +1,77 @@
+name: TMDB import
+
+# Qo'lda ishga tushirish: GitHub → Actions → "TMDB import" → Run workflow
+# Har kuni avtomatik: yangi trend filmlar va o'zbek kinolari qo'shiladi
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "Nima import qilinsin"
+        type: choice
+        options: [both, movie, tv]
+        default: both
+      categories:
+        description: "Kategoriyalar (bo'sh joy bilan): popular top_rated trending now_playing upcoming on_the_air uzbek uzbek_lang"
+        type: string
+        default: "popular top_rated uzbek uzbek_lang"
+      pages:
+        description: "Har kategoriyadan sahifalar soni (1 sahifa = 20 ta)"
+        type: number
+        default: 100
+      min_votes:
+        description: "Minimal ovozlar soni (noma'lum filmlarni o'tkazib yuborish uchun)"
+        type: number
+        default: 50
+      update:
+        description: "Bazada borlarini ham yangilash"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 22 * * *"   # har kuni 03:17 (Toshkent vaqti)
+
+concurrency:
+  group: tmdb-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      SECRET_KEY: import-job
+      DEBUG: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Maxfiy qiymatlarni tekshirish
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$TMDB_API_KEY" ]; then
+            echo "::error::Repo Settings → Secrets and variables → Actions bo'limiga DATABASE_URL va TMDB_API_KEY qo'shing"
+            exit 1
+          fi
+
+      - name: Migratsiyalar
+        run: python manage.py migrate --no-input
+
+      - name: Qo'lda import
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          ARGS="--kind ${{ inputs.kind }} --pages ${{ inputs.pages }} --min-votes ${{ inputs.min_votes }}"
+          for c in ${{ inputs.categories }}; do ARGS="$ARGS --category $c"; done
+          if [ "${{ inputs.update }}" = "true" ]; then ARGS="$ARGS --update"; fi
+          python manage.py import_tmdb $ARGS
+
+      - name: Kunlik yangilanish
+        if: github.event_name == 'schedule'
+        run: |
+          python manage.py import_tmdb --kind both --category trending --pages 3 --feature 6 --update
+          python manage.py import_tmdb --kind movie --category now_playing --category upcoming --pages 2
+          python manage.py import_tmdb --kind tv --category on_the_air --pages 2
+          python manage.py import_tmdb --kind both --category uzbek --category uzbek_lang

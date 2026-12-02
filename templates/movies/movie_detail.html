@@ -21,6 +21,7 @@
       <nav class="crumbs" aria-label="Yo'l"><a href="{% url 'home' %}">Bosh sahifa</a> / {% if movie.kind == "tv" %}<a href="{% url 'series_list' %}">Seriallar</a>{% else %}<a href="{% url 'movie_list' %}">Filmlar</a>{% endif %}</nav>
       <h1>{{ movie.title }}{% if movie.year %} <span class="muted">({{ movie.year }})</span>{% endif %}</h1>
       {% if movie.original_title and movie.original_title != movie.title %}<p class="orig">{{ movie.original_title }}</p>{% endif %}
+      {% if movie.is_uzbek %}<p><a class="chip uz" href="{% url 'uzbek_list' %}">🇺🇿 O'zbek kinosi</a></p>{% endif %}
       {% if movie.tagline %}<p class="tagline">«{{ movie.tagline }}»</p>{% endif %}
 
       <div class="scores">

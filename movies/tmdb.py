@@ -11,7 +11,10 @@ import requests
 from django.conf import settings
 from django.db import transaction
 
-from .models import Credit, Genre, Movie, Person
+import threading
+import time
+
+from .models import Credit, Genre, Movie, Person, make_slug
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +40,9 @@ class TMDBError(Exception):
     pass
 
 
+_local = threading.local()
+
+
 def is_configured():
     return bool(settings.TMDB_API_KEY)
 
@@ -50,10 +56,23 @@ def _request(path, **params):
         headers["Authorization"] = f"Bearer {key}"
     else:
         params["api_key"] = key
-    try:
-        resp = requests.get(f"{API_URL}{path}", params=params, headers=headers, timeout=15)
-    except requests.RequestException as exc:
-        raise TMDBError(f"TMDB bilan bog'lanib bo'lmadi: {exc}") from exc
+    session = getattr(_local, "session", None)
+    if session is None:
+        session = _local.session = requests.Session()
+    for attempt in range(4):
+        try:
+            resp = session.get(f"{API_URL}{path}", params=params, headers=headers, timeout=20)
+        except requests.RequestException as exc:
+            if attempt == 3:
+                raise TMDBError(f"TMDB bilan bog'lanib bo'lmadi: {exc}") from exc
+            time.sleep(2 * (attempt + 1))
+            continue
+        if resp.status_code == 429 or resp.status_code >= 500:
+            if attempt == 3:
+                break
+            time.sleep(float(resp.headers.get("Retry-After", 2 * (attempt + 1))))
+            continue
+        break
     if resp.status_code == 401:
         raise TMDBError("TMDB kaliti noto'g'ri (401).")
     if resp.status_code == 404:
@@ -76,16 +95,32 @@ def search(query, kind="movie", page=1):
     return [_short(item, kind) for item in data.get("results", [])]
 
 
-def listing(kind="movie", category="popular", page=1):
-    """category: popular | top_rated | trending | now_playing | upcoming"""
+def listing_page(kind="movie", category="popular", page=1, check_exists=True):
+    """Bitta sahifa natijalari va umumiy sahifalar soni.
+
+    category: popular | top_rated | trending | now_playing | upcoming | on_the_air | airing_today | uzbek
+    """
     if category == "trending":
         data = _request(f"/trending/{kind}/week", page=page, language=_lang())
+    elif category == "uzbek":
+        # O'zbekistonda ishlangan filmlar/seriallar
+        data = _request(f"/discover/{kind}", page=page, language=_lang(), with_origin_country="UZ",
+                        sort_by="popularity.desc", include_adult="false")
+    elif category == "uzbek_lang":
+        # O'zbek tilida suratga olingan (boshqa davlatlarda ham)
+        data = _request(f"/discover/{kind}", page=page, language=_lang(), with_original_language="uz",
+                        sort_by="popularity.desc", include_adult="false")
     else:
         data = _request(f"/{kind}/{category}", page=page, language=_lang())
-    return [_short(item, kind) for item in data.get("results", [])]
+    results = [_short(item, kind, check_exists) for item in data.get("results", [])]
+    return results, min(data.get("total_pages") or 1, 500)
 
 
-def _short(item, kind):
+def listing(kind="movie", category="popular", page=1, check_exists=True):
+    return listing_page(kind, category, page, check_exists)[0]
+
+
+def _short(item, kind, check_exists=True):
     title = item.get("title") or item.get("name") or ""
     released = item.get("release_date") or item.get("first_air_date") or ""
     return {
@@ -96,7 +131,10 @@ def _short(item, kind):
         "year": released[:4],
         "poster": img(item.get("poster_path"), "w185"),
         "rating": item.get("vote_average") or 0,
-        "exists": Movie.objects.filter(kind=kind, tmdb_id=item["id"]).exists(),
+        "vote_count": item.get("vote_count") or 0,
+        "has_poster": bool(item.get("poster_path")),
+        "adult": bool(item.get("adult")),
+        "exists": Movie.objects.filter(kind=kind, tmdb_id=item["id"]).exists() if check_exists else None,
     }
 
 
@@ -147,9 +185,8 @@ def sync_genres(items):
     return genres
 
 
-@transaction.atomic
-def import_item(tmdb_id, kind="movie", with_cast=True):
-    """TMDBdan bitta film/serialni olib, bazaga qo'shadi yoki yangilaydi. Movie qaytaradi."""
+def fetch_item(tmdb_id, kind="movie"):
+    """Faqat TMDBdan ma'lumot oladi (bazaga tegmaydi, parallel ishlatish mumkin). dict qaytaradi."""
     if kind not in ("movie", "tv"):
         raise TMDBError("kind 'movie' yoki 'tv' bo'lishi kerak")
     extra = "credits,videos,external_ids," + ("release_dates" if kind == "movie" else "content_ratings")
@@ -180,52 +217,97 @@ def import_item(tmdb_id, kind="movie", with_cast=True):
 
     imdb_id = data.get("imdb_id") or (data.get("external_ids") or {}).get("imdb_id") or ""
 
-    defaults = {
-        "title": title[:255],
-        "original_title": (data.get("original_title") or data.get("original_name") or "")[:255],
-        "tagline": tagline[:255],
-        "overview": overview,
-        "poster_url": img(data.get("poster_path"), "w500"),
-        "backdrop_url": img(data.get("backdrop_path"), "w1280"),
-        "release_date": released,
-        "year": released.year if released else None,
-        "runtime": runtime,
-        "countries": ", ".join(c.get("name", "") for c in data.get("production_countries", []))[:255],
-        "rating": Decimal(str(round(data.get("vote_average") or 0, 1))),
-        "vote_count": data.get("vote_count") or 0,
-        "imdb_id": (imdb_id or "")[:20],
+    origin = list(data.get("origin_country") or [])
+    if not origin:
+        origin = [c.get("iso_3166_1") for c in data.get("production_countries", []) if c.get("iso_3166_1")]
+    if data.get("original_language") == "uz" and "UZ" not in origin:
+        origin.append("UZ")
+
+    cast, seen = [], set()
+    for c in (data.get("credits") or {}).get("cast", []):
+        if c["id"] in seen:  # bir aktyor ikki rolda bo'lishi mumkin
+            continue
+        seen.add(c["id"])
+        cast.append({
+            "tmdb_id": c["id"],
+            "name": (c.get("name") or "")[:200],
+            "photo_url": img(c.get("profile_path"), "w185"),
+            "department": (c.get("known_for_department") or "")[:100],
+            "character": (c.get("character") or "")[:255],
+        })
+        if len(cast) >= 15:
+            break
+
+    return {
+        "tmdb_id": tmdb_id,
+        "kind": kind,
+        "fields": {
+            "title": title[:255],
+            "original_title": (data.get("original_title") or data.get("original_name") or "")[:255],
+            "tagline": tagline[:255],
+            "overview": overview,
+            "poster_url": img(data.get("poster_path"), "w500"),
+            "backdrop_url": img(data.get("backdrop_path"), "w1280"),
+            "release_date": released,
+            "year": released.year if released else None,
+            "runtime": runtime,
+            "countries": ", ".join(c.get("name", "") for c in data.get("production_countries", []))[:255],
+            "rating": Decimal(str(round(data.get("vote_average") or 0, 1))),
+            "vote_count": data.get("vote_count") or 0,
+            "imdb_id": (imdb_id or "")[:20],
+            "origin_country": ",".join(origin)[:50],
+            "original_language": (data.get("original_language") or "")[:10],
+        },
+        "age_rating": _age_rating(data, kind),
+        "trailer_key": _pick_trailer(data.get("videos")),
+        "genres": data.get("genres", []),
+        "cast": cast,
     }
 
+
+def _person_slug(name, tmdb_id):
+    return f"{make_slug(name) or 'aktyor'}-{tmdb_id}"[:220]
+
+
+@transaction.atomic
+def save_item(item, with_cast=True):
+    """fetch_item natijasini bazaga yozadi (kam so'rov bilan). Movie qaytaradi."""
+    kind, tmdb_id = item["kind"], item["tmdb_id"]
     movie = Movie.objects.filter(kind=kind, tmdb_id=tmdb_id).first()
     if movie is None:
         movie = Movie(kind=kind, tmdb_id=tmdb_id)
-    for field, value in defaults.items():
+    for field, value in item["fields"].items():
         setattr(movie, field, value)
     if not movie.age_rating:
-        movie.age_rating = _age_rating(data, kind)
+        movie.age_rating = item["age_rating"]
     if not movie.trailer_key:
-        movie.trailer_key = _pick_trailer(data.get("videos"))
+        movie.trailer_key = item["trailer_key"]
     movie.save()
 
-    movie.genres.set(sync_genres(data.get("genres", [])))
+    movie.genres.set(sync_genres(item["genres"]))
 
     if with_cast:
-        cast = (data.get("credits") or {}).get("cast", [])[:15]
+        cast = item["cast"]
+        ids = [c["tmdb_id"] for c in cast]
+        existing = {p.tmdb_id: p for p in Person.objects.filter(tmdb_id__in=ids)}
+        new = [
+            Person(tmdb_id=c["tmdb_id"], name=c["name"], photo_url=c["photo_url"], department=c["department"],
+                   slug=_person_slug(c["name"], c["tmdb_id"]))
+            for c in cast if c["tmdb_id"] not in existing
+        ]
+        if new:
+            Person.objects.bulk_create(new, ignore_conflicts=True)
+            existing.update({p.tmdb_id: p for p in Person.objects.filter(tmdb_id__in=[p.tmdb_id for p in new])})
         movie.credits.all().delete()
-        seen = set()
-        for i, c in enumerate(cast):
-            if c["id"] in seen:  # bir aktyor ikki rolda bo'lishi mumkin
-                continue
-            seen.add(c["id"])
-            person, created = Person.objects.get_or_create(
-                tmdb_id=c["id"],
-                defaults={"name": c.get("name", "")[:200], "photo_url": img(c.get("profile_path"), "w185"),
-                          "department": c.get("known_for_department", "")[:100]},
-            )
-            if not created and not person.photo_url and c.get("profile_path"):
-                person.photo_url = img(c.get("profile_path"), "w185")
-                person.save(update_fields=["photo_url"])
-            Credit.objects.create(movie=movie, person=person, character=(c.get("character") or "")[:255], order=i)
+        Credit.objects.bulk_create([
+            Credit(movie=movie, person=existing[c["tmdb_id"]], character=c["character"], order=i)
+            for i, c in enumerate(cast) if c["tmdb_id"] in existing
+        ])
 
     log.info("TMDB import: %s (%s %s)", movie, kind, tmdb_id)
     return movie
+
+
+def import_item(tmdb_id, kind="movie", with_cast=True):
+    """TMDBdan bitta film/serialni olib, bazaga qo'shadi yoki yangilaydi. Movie qaytaradi."""
+    return save_item(fetch_item(tmdb_id, kind), with_cast=with_cast)

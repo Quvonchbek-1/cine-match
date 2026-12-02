@@ -8,6 +8,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("filmlar/", views.movie_list, name="movie_list"),
     path("seriallar/", views.movie_list, {"kind": Movie.KIND_TV}, name="series_list"),
+    path("ozbek-kinolar/", views.movie_list, {"uzbek": True}, name="uzbek_list"),
     path("janr/<slug:genre_slug>/", views.movie_list, name="genre_detail"),
     path("film/<slug:slug>/", views.movie_detail, name="movie_detail"),
     path("film/<slug:slug>/izoh/", views.review_submit, name="review_submit"),

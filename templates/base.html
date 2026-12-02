@@ -34,6 +34,7 @@
       <a href="{% url 'home' %}" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Bosh sahifa</a>
       <a href="{% url 'movie_list' %}" {% if request.resolver_match.url_name == 'movie_list' %}class="active"{% endif %}>Filmlar</a>
       <a href="{% url 'series_list' %}" {% if request.resolver_match.url_name == 'series_list' %}class="active"{% endif %}>Seriallar</a>
+      <a href="{% url 'uzbek_list' %}" {% if request.resolver_match.url_name == 'uzbek_list' %}class="active"{% endif %}>O'zbek kinolari</a>
       {% if nav_genres %}
       <div class="dropdown">
         <button type="button" class="dropdown-btn" aria-expanded="false">Janrlar ▾</button>
@@ -89,6 +90,7 @@
       <h4>Katalog</h4>
       <a href="{% url 'movie_list' %}">Filmlar</a>
       <a href="{% url 'series_list' %}">Seriallar</a>
+      <a href="{% url 'uzbek_list' %}">O'zbek kinolari</a>
       <a href="{% url 'movie_list' %}?sort=rating">Eng yaxshilari</a>
     </div>
     <div>

@@ -6,6 +6,7 @@ Django asosidagi filmlar va seriallar katalogi (Kinopoisk uslubida): tavsif, tre
 
 - **Admin panel** (`/admin/`): filmlarni qo'shish, tahrirlash, yashirish, bosh sahifa slayderiga qo'yish, izohlarni boshqarish
 - **TMDBdan bir bosishda import**: Admin → Filmlar → "TMDBdan qo'shish". Tavsif (o'zbekcha → ruscha → inglizcha), poster, fon rasmi, treyler, janrlar, aktyorlar, yosh chegarasi avtomatik olinadi
+- "O'zbek kinolari" bo'limi (`/ozbek-kinolar/`)
 - Bosh sahifa: slayder, "Yangi", "Ommabop", "Eng yuqori reyting", "Seriallar" va janrlar bo'yicha qatorlar
 - Filmlar ro'yxati: janr, yil va saralash filtrlari, sahifalash
 - Film sahifasi: treyler (YouTube), "Qayerda ko'rish mumkin" havolalari, aktyorlar, o'xshash filmlar, baho va izohlar
@@ -25,7 +26,7 @@ pip install -r requirements.txt
 copy .env.example .env         # va ichiga TMDB_API_KEY yozing
 python manage.py migrate
 python manage.py createsuperuser
-python manage.py import_tmdb --popular --pages 3 --feature 5
+python manage.py import_tmdb --kind both --category popular --pages 3 --feature 5
 python manage.py runserver
 ```
 
@@ -59,13 +60,22 @@ Eslatma: Render'ning bepul serveri 15 daqiqa ishlatilmasa "uxlaydi", keyingi bir
 2. "HTML tag" usulini tanlang, `content="..."` ichidagi kodni Render'da `GOOGLE_SITE_VERIFICATION` ga qo'ying, qayta deploy qiling va "Verify" bosing.
 3. Sitemaps bo'limiga `sitemap.xml` ni qo'shing.
 
+## Filmlarni ommaviy qo'shish (GitHub Actions)
+
+1. Repo → **Settings → Secrets and variables → Actions → New repository secret**:
+   - `DATABASE_URL` — Neon havolasi
+   - `TMDB_API_KEY` — TMDB tokeni
+2. **Actions → TMDB import → Run workflow**. Standart sozlama: ommabop va eng yuqori reytingli filmlar va seriallar (100 sahifadan) hamda barcha o'zbek kinolari.
+3. Har kuni soat 03:17 da avtomatik: hafta trendlari (slayder yangilanadi), kinoteatrdagi va kutilayotgan filmlar, efirdagi seriallar, yangi o'zbek kinolari.
+
 ## Foydali buyruqlar
 
 ```bash
-python manage.py import_tmdb --popular --pages 5           # ommabop filmlar
-python manage.py import_tmdb --kind tv --top_rated --pages 2  # eng yaxshi seriallar
-python manage.py import_tmdb --id 550 --id 27205           # aniq TMDB ID lar
-python manage.py test                                      # testlar
+python manage.py import_tmdb --kind both --category popular --category top_rated --pages 50
+python manage.py import_tmdb --kind both --category uzbek --category uzbek_lang   # o'zbek kinolari
+python manage.py import_tmdb --category trending --pages 1 --feature 6           # slayderni yangilash
+python manage.py import_tmdb --id 550 --id 27205                                 # aniq TMDB ID lar
+python manage.py test                                                            # testlar
 ```
 
 Film ma'lumotlari [TMDB](https://www.themoviedb.org) dan olinadi. Bu mahsulot TMDB API'dan foydalanadi, lekin TMDB tomonidan tasdiqlanmagan.

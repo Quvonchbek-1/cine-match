@@ -20,6 +20,9 @@ SORTS = {
 }
 
 
+UZBEK_Q = Q(origin_country__contains="UZ") | Q(original_language="uz")
+
+
 def _cards(qs):
     return qs.only("title", "slug", "poster_url", "year", "rating", "kind", "age_rating")
 
@@ -32,6 +35,7 @@ def home(request):
 
     rows = [
         ("Yangi qo'shilganlar", reverse("movie_list") + "?sort=new", _cards(pub.order_by("-created_at"))[:14]),
+        ("O'zbek kinolari", reverse("uzbek_list"), _cards(pub.filter(UZBEK_Q).order_by("-created_at"))[:14]),
         ("Ommabop", reverse("movie_list") + "?sort=popular", _cards(pub.order_by("-views", "-rating"))[:14]),
         ("Eng yuqori reyting", reverse("movie_list") + "?sort=rating",
          _cards(pub.filter(vote_count__gte=200).order_by("-rating"))[:14]),
@@ -48,9 +52,11 @@ def home(request):
     return render(request, "home.html", {"featured": featured, "rows": rows})
 
 
-def movie_list(request, kind=None, genre_slug=None):
+def movie_list(request, kind=None, genre_slug=None, uzbek=False):
     qs = Movie.published.all()
     genre = None
+    if uzbek:
+        qs = qs.filter(UZBEK_Q)
     if kind:
         qs = qs.filter(kind=kind)
     if genre_slug:
@@ -72,7 +78,9 @@ def movie_list(request, kind=None, genre_slug=None):
 
     page = Paginator(_cards(qs), 24).get_page(request.GET.get("page"))
 
-    if genre:
+    if uzbek:
+        heading = "O'zbek kinolari"
+    elif genre:
         heading = f"{genre.name} filmlar"
     elif kind == Movie.KIND_TV:
         heading = "Seriallar"
@@ -82,7 +90,7 @@ def movie_list(request, kind=None, genre_slug=None):
     years = [("2020-2030", "2020-yillar"), ("2010-2019", "2010-yillar"), ("2000-2009", "2000-yillar"),
              ("1990-1999", "1990-yillar"), ("1900-1989", "1990 gacha")]
     return render(request, "movies/movie_list.html", {
-        "page": page, "heading": heading, "genre": genre, "kind": kind,
+        "page": page, "heading": heading, "genre": genre, "kind": kind, "uzbek": uzbek,
         "sorts": [(k, v[1]) for k, v in SORTS.items()], "sort": sort,
         "years": years, "year": year,
         "all_genres": Genre.objects.filter(movies__is_published=True).distinct(),

@@ -66,6 +66,15 @@ class SiteTests(TestCase):
         self.assertNotContains(self.client.get(reverse("movie_list")), "Yashirin")
         self.assertEqual(self.client.get("/yoq-sahifa/").status_code, 404)
 
+    def test_uzbek_section(self):
+        uz = Movie.objects.create(title="Shaytanat", origin_country="UZ", release_date=date(1998, 1, 1))
+        self.assertTrue(uz.is_uzbek)
+        self.assertFalse(self.movie.is_uzbek)
+        r = self.client.get(reverse("uzbek_list"))
+        self.assertContains(r, "Shaytanat")
+        self.assertNotContains(r, "Avatar")
+        self.assertContains(self.client.get(reverse("home")), "O&#x27;zbek kinolari")
+
     def test_search_api(self):
         data = self.client.get(reverse("search_api") + "?q=worth").json()
         self.assertEqual(data["results"][0]["title"], "Avatar")
@@ -144,4 +153,34 @@ class TMDBImportTests(TestCase):
         self.assertEqual(movie.runtime, 162)
         self.assertEqual(sorted(movie.genres.values_list("name", flat=True)), ["Fantastika", "Jangari"])
         self.assertEqual(movie.credits.count(), 1)
+        self.assertEqual(movie.credits.first().person.slug, "sam-worthington-65731")
         self.assertTrue(movie.poster_url.endswith("/w500/p.jpg"))
+        self.assertEqual(movie.origin_country, "US")
+
+    def test_import_command(self):
+        from django.core.management import call_command
+
+        def fake_listing(kind, category, page, check_exists=True):
+            base = {"kind": kind, "title": "x", "original_title": "", "year": "", "poster": "", "rating": 0,
+                    "exists": None, "adult": False}
+            results = [
+                {**base, "tmdb_id": 19995, "vote_count": 500, "has_poster": True},
+                {**base, "tmdb_id": 111, "vote_count": 2, "has_poster": True},    # kam ovoz -> o'tkaziladi
+                {**base, "tmdb_id": 222, "vote_count": 900, "has_poster": False},  # poster yo'q -> o'tkaziladi
+            ]
+            return results, 1
+
+        def fake_request(path, **params):
+            if params.get("language") == "ru-RU":
+                return {"title": "Аватар", "overview": "Бывший морпех...", "tagline": ""}
+            return FAKE_DETAIL
+
+        with mock.patch.object(tmdb, "listing_page", side_effect=fake_listing), \
+                mock.patch.object(tmdb, "_request", side_effect=fake_request):
+            call_command("import_tmdb", "--category", "popular", "--pages", "1", "--feature", "1", "--workers", "2",
+                         stdout=mock.MagicMock(), stderr=mock.MagicMock())
+            # ikkinchi marta: bazada borlari o'tkazib yuboriladi
+            call_command("import_tmdb", "--category", "popular", stdout=mock.MagicMock(), stderr=mock.MagicMock())
+
+        self.assertEqual(list(Movie.objects.values_list("tmdb_id", flat=True)), [19995])
+        self.assertTrue(Movie.objects.get().is_featured)

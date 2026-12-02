@@ -25,7 +25,7 @@ class MovieAdmin(admin.ModelAdmin):
     list_display = ["thumb", "title", "year", "kind", "rating", "views", "is_published", "is_featured"]
     list_display_links = ["thumb", "title"]
     list_editable = ["is_published", "is_featured"]
-    list_filter = ["kind", "is_published", "is_featured", "genres", "year"]
+    list_filter = ["kind", "is_published", "is_featured", "original_language", "genres", "year"]
     search_fields = ["title", "original_title", "imdb_id"]
     filter_horizontal = ["genres"]
     readonly_fields = ["preview", "views", "created_at", "updated_at"]
@@ -34,7 +34,7 @@ class MovieAdmin(admin.ModelAdmin):
     list_per_page = 30
     fieldsets = [
         ("Asosiy", {"fields": ["preview", "kind", "title", "original_title", "slug", "tagline", "overview", "genres"]}),
-        ("Ma'lumotlar", {"fields": ["release_date", "year", "runtime", "countries", "age_rating", "rating", "vote_count"]}),
+        ("Ma'lumotlar", {"fields": ["release_date", "year", "runtime", "countries", "origin_country", "original_language", "age_rating", "rating", "vote_count"]}),
         ("Rasmlar", {"fields": ["poster_url", "backdrop_url"]}),
         ("Video", {"fields": ["trailer_key", "video_url"],
                    "description": "Treyler YouTube'dan ko'rsatiladi. 'Video havolasi'ga faqat huquqingiz bor filmni qo'ying."}),
@@ -135,6 +135,7 @@ class MovieAdmin(admin.ModelAdmin):
             "category": category,
             "page": page,
             "categories": [("popular", "Ommabop"), ("trending", "Hafta trendi"), ("top_rated", "Eng yuqori reyting"),
+                           ("uzbek", "O'zbek filmlari"), ("uzbek_lang", "O'zbek tilida"),
                            ("now_playing" if kind == "movie" else "on_the_air", "Hozir efirda / kinoteatrlarda")],
         }
         return render(request, "admin/movies/tmdb_import.html", context)

@@ -109,6 +109,11 @@ class Movie(models.Model):
     year = models.PositiveSmallIntegerField("Yil", null=True, blank=True, db_index=True)
     runtime = models.PositiveSmallIntegerField("Davomiyligi (daqiqa)", null=True, blank=True)
     countries = models.CharField("Davlatlar", max_length=255, blank=True)
+    origin_country = models.CharField(
+        "Ishlab chiqarilgan davlat kodi", max_length=50, blank=True, db_index=True,
+        help_text="ISO kodlar vergul bilan, masalan: UZ yoki US,GB",
+    )
+    original_language = models.CharField("Asl tili", max_length=10, blank=True)
     age_rating = models.CharField("Yosh chegarasi", max_length=10, blank=True, help_text="Masalan: 12+, 16+, 18+")
 
     rating = models.DecimalField("TMDB reytingi", max_digits=3, decimal_places=1, default=0)
@@ -162,6 +167,10 @@ class Movie(models.Model):
 
     def get_absolute_url(self):
         return reverse("movie_detail", args=[self.slug])
+
+    @property
+    def is_uzbek(self):
+        return "UZ" in (self.origin_country or "").split(",") or self.original_language == "uz"
 
     @property
     def runtime_display(self):
