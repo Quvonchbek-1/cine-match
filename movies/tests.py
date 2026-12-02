@@ -157,6 +157,16 @@ class TMDBImportTests(TestCase):
         self.assertTrue(movie.poster_url.endswith("/w500/p.jpg"))
         self.assertEqual(movie.origin_country, "US")
 
+    def test_key_cleanup(self):
+        import importlib
+        import os
+
+        from kinosayt import settings as s
+        with mock.patch.dict(os.environ, {"TMDB_API_KEY": " Bearer eyJabc\n def \n", "DATABASE_URL": ""}):
+            importlib.reload(s)
+            self.assertEqual(s.TMDB_API_KEY, "eyJabcdef")
+        importlib.reload(s)
+
     def test_import_command(self):
         from django.core.management import call_command
 

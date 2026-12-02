@@ -92,7 +92,9 @@ TEMPLATES = [
 WSGI_APPLICATION = "kinosayt.wsgi.application"
 
 # Ma'lumotlar bazasi: DATABASE_URL bo'lsa (Neon / Postgres) shuni, aks holda SQLite.
-DATABASE_URL = os.environ.get("DATABASE_URL")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip().strip("'\"")
+if DATABASE_URL.startswith("psql "):  # Neon'dan "psql '...'" ko'rinishida nusxalangan bo'lsa
+    DATABASE_URL = DATABASE_URL[5:].strip().strip("'\"")
 if DATABASE_URL:
     import dj_database_url
 
@@ -143,7 +145,10 @@ LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
 # TMDB (https://www.themoviedb.org) — bepul API kalit yoki "API Read Access Token"
-TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
+# Nusxalashda tushib qolgan probel/yangi qatorlar va "Bearer " so'zi olib tashlanadi
+TMDB_API_KEY = "".join(os.environ.get("TMDB_API_KEY", "").split())
+if TMDB_API_KEY.lower().startswith("bearer"):
+    TMDB_API_KEY = TMDB_API_KEY[6:]
 # Tavsiflar shu tillar ketma-ketligida qidiriladi: avval o'zbekcha, bo'lmasa ruscha, keyin inglizcha
 TMDB_LANGUAGES = env_list("TMDB_LANGUAGES", "uz-UZ,ru-RU,en-US")
 

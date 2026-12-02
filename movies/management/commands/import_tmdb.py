@@ -48,6 +48,7 @@ class Command(BaseCommand):
         kinds = ["movie", "tv"] if opts["kind"] == "both" else [opts["kind"]]
 
         started = time.time()
+        self.listing_errors = 0
         targets = []  # (kind, tmdb_id) tartib bilan
         for kind in kinds:
             targets += [(kind, i) for i in opts["id"]]
@@ -67,6 +68,8 @@ class Command(BaseCommand):
         else:
             todo = ordered
         self.stdout.write(f"Topildi: {len(ordered)} ta, import qilinadi: {len(todo)} ta")
+        if not ordered and self.listing_errors:
+            raise CommandError("TMDB ro'yxatlarini olib bo'lmadi — TMDB_API_KEY ni tekshiring.")
 
         done = failed = 0
         with ThreadPoolExecutor(max_workers=max(1, opts["workers"])) as pool:
@@ -110,6 +113,7 @@ class Command(BaseCommand):
                 results, total = tmdb.listing_page(kind, category, page, check_exists=False)
             except tmdb.TMDBError as exc:
                 self.stderr.write(f"  ✗ {kind}/{category} sahifa {page}: {exc}")
+                self.listing_errors += 1
                 break
             for r in results:
                 if r["adult"] or not r["has_poster"]:
